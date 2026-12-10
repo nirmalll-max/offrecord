@@ -81,7 +81,7 @@ export default function HeroCollage({ onPickTag, activeTags = [] }) {
           <div className="mb-2.5 flex h-24 flex-col items-center justify-center border border-[#2A2A2E] bg-[#0D0D0F] px-3 text-center">
             <span className="text-xl">🌙</span>
             <p className="mt-1 font-mono text-[11px] font-medium text-[#F3EFE6]">
-              840+ awake rn
+              late night frequency
             </p>
           </div>
           <p className="font-editorial text-base italic leading-none text-zinc-300">
@@ -195,7 +195,7 @@ export default function HeroCollage({ onPickTag, activeTags = [] }) {
           {/* Masking-tape polaroid */}
           <div className="relative shrink-0 rotate-1 border border-[#2A2A2E] bg-[#161618] px-3 py-2 shadow-md">
             <div className="absolute -top-2 left-1/2 h-3.5 w-12 -translate-x-1/2 bg-[#E6D7B9]/55" />
-            <p className="font-mono text-[11px] text-[#F3EFE6]">🌙 840+ awake rn</p>
+            <p className="font-mono text-[11px] text-[#F3EFE6]">🌙 late night frequency</p>
             <p className="font-editorial text-xs italic text-zinc-400">35mm • unedited</p>
           </div>
 

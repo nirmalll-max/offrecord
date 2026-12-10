@@ -2,8 +2,8 @@ import React from 'react';
 import { Globe, EyeOff } from 'lucide-react';
 
 export default function Navbar({
-  onlineCount = 864,
-  countryCount = 35,
+  onlineCount = 1,
+  countryCount = 0,
   geo,
   incognito,
   onToggleIncognito,

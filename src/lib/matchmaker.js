@@ -2,8 +2,6 @@ import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { TARGET_COUNTRIES, VIBE_MOODS } from '../data/constants';
 
 const LOBBY_CHANNEL_NAME = 'offrecord:lobby';
-const BASELINE_ONLINE = 842;
-const BASELINE_COUNTRIES = 34;
 
 function normalizeRoomCode(code) {
   return (code || '').trim().toUpperCase();
@@ -380,8 +378,8 @@ export class MatchmakerClient {
     );
 
     const realOnline = entries.length;
-    const onlineCount = BASELINE_ONLINE + realOnline;
-    const countryCount = Math.max(BASELINE_COUNTRIES, BASELINE_COUNTRIES + uniqueCountries.size - 1);
+    const onlineCount = Math.max(1, realOnline);
+    const countryCount = uniqueCountries.size;
 
     this.onStats({
       onlineCount,
@@ -601,11 +599,9 @@ export class MatchmakerClient {
   // --- Demo / Fallback Mode (Runs cleanly without Supabase env keys) ---
 
   _emitDemoStats() {
-    const jitter = Math.floor(Math.random() * 23) - 8;
-    const cJitter = Math.floor(Math.random() * 4);
     this.onStats({
-      onlineCount: BASELINE_ONLINE + 24 + jitter,
-      countryCount: BASELINE_COUNTRIES + cJitter,
+      onlineCount: 1,
+      countryCount: 1,
       realOnline: 1,
       isDemoMode: true,
     });

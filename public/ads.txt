@@ -1,0 +1,6 @@
+# ads.txt - Replace with your verified Adsterra / Monetag / Google AdSense publisher entries
+# Format: <ad-network-domain>, <publisher-account-id>, DIRECT, <certification-authority-id>
+# Example AdSense:
+# google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
+# Example Adsterra / Monetag placeholder:
+# adsterra.com, 0000000, DIRECT

@@ -1,5 +1,4 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
-import { TARGET_COUNTRIES, VIBE_MOODS } from '../data/constants';
 
 const LOBBY_CHANNEL_NAME = 'offrecord:lobby';
 
@@ -51,87 +50,6 @@ export function generateSessionId() {
   return `ns_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
 }
 
-// Simulated peer personas for instant local/demo testing when Supabase env keys are unset
-const DEMO_PERSONAS = [
-  {
-    countryCode: 'JP',
-    countryName: 'Japan',
-    flag: '🇯🇵',
-    mood: 'yapping',
-    tags: ['music', '2am-thoughts', 'anime', 'frank-ocean'],
-    openers: [
-      'yo!! wait is it late where you are too or am i the only one awake rn',
-      'hii okay random question: what song has been stuck in your head all week',
-      'lowkey glad we matched, my brain refuses to go to sleep tonight 💀',
-    ],
-    replies: [
-      'wait no way literally same 😭',
-      'hold on that is actually a top tier take',
-      'bro i was just thinking about that yesterday haha',
-      'wait drop a recommendation, i need something new to obsess over',
-      'okay fair enough i respect the honesty tbh',
-      'no because why is that so accurate tho 💀',
-    ],
-  },
-  {
-    countryCode: 'GB',
-    countryName: 'United Kingdom',
-    flag: '🇬🇧',
-    mood: 'music',
-    tags: ['music', 'movies', 'coding', 'fashion'],
-    openers: [
-      'ayoo pass the aux, what are we listening to right now?',
-      'hello stranger 🎧 rate your current vibe from 1 to 10',
-      'just finished staring at a screen for 6 hours, save me with a hot take',
-    ],
-    replies: [
-      'elite taste ngl, i rate that heavy',
-      'wait seriously?? i need to check that out tonight',
-      'haha okay wait now defend that opinion in 10 words',
-      'lowkey true tho, people aren’t ready for that conversation',
-      'mood tbh. iced coffee at 11pm energy',
-    ],
-  },
-  {
-    countryCode: 'IN',
-    countryName: 'India',
-    flag: '🇮🇳',
-    mood: 'memes',
-    tags: ['coding', 'gaming', 'memes', 'hot-takes'],
-    openers: [
-      'yo!! certified yapper checking in, what’s the lore today',
-      'wait before anything else, are you team dark mode or chaos',
-      'hii! okay give me your most unhinged food opinion immediately',
-    ],
-    replies: [
-      'lmaooo no way you actually think that 💀',
-      'honestly? W take. i’ll allow it',
-      'bro same my attention span is completely cooked today',
-      'wait let’s run a this-or-that duel from the vibe deck!!',
-      'actually facts, cannot argue with that',
-    ],
-  },
-  {
-    countryCode: 'US',
-    countryName: 'United States',
-    flag: '🇺🇸',
-    mood: 'venting',
-    tags: ['2am-thoughts', 'venting', 'college', 'movies'],
-    openers: [
-      'hey stranger, how’s your brain holding up today?',
-      'yo! glad someone finally matched lol. what’s on your mind?',
-      'hii, zero small talk rule—what are you overthinking rn?',
-    ],
-    replies: [
-      'wait i felt that way more than i expected to',
-      'honestly valid. sometimes you just gotta talk it out with a stranger',
-      'no for real, 2026 feels like a fever dream sometimes',
-      'okay wait tell me more about that because now i’m invested',
-      'sending good vibes fr, you got this ✨',
-    ],
-  },
-];
-
 export class MatchmakerClient {
   constructor({ sessionId, onStats, onMatched, onMessage, onTyping, onDuelEvent, onPeerLeft, onError }) {
     this.sessionId = sessionId || generateSessionId();
@@ -149,8 +67,6 @@ export class MatchmakerClient {
     this.activePeer = null;
     this.blockedIds = new Set();
     this.matchLoopTimer = null;
-    this.demoTimers = [];
-    this.statsInterval = null;
     this.isConnectingRoom = false;
     this.isMatched = false;
     this.isDemoMode = !isSupabaseConfigured;
@@ -172,11 +88,8 @@ export class MatchmakerClient {
       joinedAt: Date.now(),
     };
 
-    if (!isSupabaseConfigured) {
-      this._emitDemoStats();
-      if (!this.statsInterval) {
-        this.statsInterval = setInterval(() => this._emitDemoStats(), 8000);
-      }
+    if (!isSupabaseConfigured || !supabase) {
+      this.onError('Supabase Realtime is not configured.');
       return;
     }
 
@@ -253,8 +166,8 @@ export class MatchmakerClient {
       joinedAt: Date.now(),
     };
 
-    if (!isSupabaseConfigured) {
-      this._startDemoMatch(this.currentProfile);
+    if (!isSupabaseConfigured || !supabase) {
+      this.onError('Supabase Realtime is not configured.');
       return;
     }
 
@@ -262,6 +175,7 @@ export class MatchmakerClient {
     await this.lobbyChannel.track(this.currentProfile);
 
     // Run deterministic pairing immediately and every 1s (supports 4s affinity fallback)
+    // Stays in 'waiting' on the radar screen until another real user joins.
     this._attemptDeterministicMatch();
     this.matchLoopTimer = setInterval(() => {
       this._attemptDeterministicMatch();
@@ -299,7 +213,7 @@ export class MatchmakerClient {
 
   async sendMessage(text) {
     const clean = text.trim();
-    if (!clean || !this.isMatched) return;
+    if (!clean || !this.isMatched || !isSupabaseConfigured || !this.roomChannel) return;
 
     const payload = {
       id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -308,18 +222,12 @@ export class MatchmakerClient {
       timestamp: Date.now(),
     };
 
-    if (!isSupabaseConfigured) {
-      this._scheduleDemoReply(clean);
-      return payload;
-    }
+    await this.roomChannel.send({
+      type: 'broadcast',
+      event: 'chat_message',
+      payload,
+    });
 
-    if (this.roomChannel) {
-      await this.roomChannel.send({
-        type: 'broadcast',
-        event: 'chat_message',
-        payload,
-      });
-    }
     return payload;
   }
 
@@ -333,31 +241,20 @@ export class MatchmakerClient {
   }
 
   async sendDuelEvent(duelPayload) {
-    if (!this.isMatched) return;
+    if (!this.isMatched || !isSupabaseConfigured || !this.roomChannel) return;
 
-    if (!isSupabaseConfigured) {
-      this._scheduleDemoDuelPick(duelPayload);
-      return;
-    }
-
-    if (this.roomChannel) {
-      await this.roomChannel.send({
-        type: 'broadcast',
-        event: 'duel_event',
-        payload: {
-          ...duelPayload,
-          senderId: this.sessionId,
-        },
-      });
-    }
+    await this.roomChannel.send({
+      type: 'broadcast',
+      event: 'duel_event',
+      payload: {
+        ...duelPayload,
+        senderId: this.sessionId,
+      },
+    });
   }
 
   destroy() {
     this._clearTimers();
-    if (this.statsInterval) {
-      clearInterval(this.statsInterval);
-      this.statsInterval = null;
-    }
     this._leaveRoom(false);
     if (this.lobbyChannel && supabase) {
       supabase.removeChannel(this.lobbyChannel);
@@ -591,149 +488,6 @@ export class MatchmakerClient {
     if (this.matchLoopTimer) {
       clearInterval(this.matchLoopTimer);
       this.matchLoopTimer = null;
-    }
-    this.demoTimers.forEach((t) => clearTimeout(t));
-    this.demoTimers = [];
-  }
-
-  // --- Demo / Fallback Mode (Runs cleanly without Supabase env keys) ---
-
-  _emitDemoStats() {
-    this.onStats({
-      onlineCount: 1,
-      countryCount: 1,
-      realOnline: 1,
-      isDemoMode: true,
-    });
-  }
-
-  _startDemoMatch(profile) {
-    const delay = 1700 + Math.floor(Math.random() * 1200);
-    const t = setTimeout(() => {
-      if (this.currentProfile?.status !== 'waiting') return;
-
-      // Pick persona matching targetCountry if filtered, or matching tag/mood
-      let candidates = [...DEMO_PERSONAS];
-      if (profile.matchScope === 'country' && profile.targetCountry) {
-        const targetInfo = TARGET_COUNTRIES.find((c) => c.code === profile.targetCountry);
-        const base = candidates[Math.floor(Math.random() * candidates.length)];
-        candidates = [
-          {
-            ...base,
-            countryCode: profile.targetCountry,
-            countryName: targetInfo?.name || profile.targetCountry,
-            flag: targetInfo?.flag || '🌐',
-          },
-        ];
-      }
-
-      const selected =
-        candidates.find(
-          (p) => p.mood === profile.mood || getSharedTags(profile.tags, p.tags).length > 0
-        ) || candidates[Math.floor(Math.random() * candidates.length)];
-
-      const peerTags =
-        profile.tags.length > 0
-          ? Array.from(new Set([...profile.tags.slice(0, 2), ...selected.tags.slice(0, 2)]))
-          : selected.tags;
-
-      const peer = {
-        sessionId: `demo_peer_${Math.random().toString(36).slice(2, 8)}`,
-        countryCode: selected.countryCode,
-        countryName: selected.countryName,
-        flag: selected.flag,
-        incognito: false,
-        tags: peerTags,
-        mood: profile.mood || selected.mood || VIBE_MOODS[0].id,
-        roomCode: profile.roomCode || '',
-        _persona: selected,
-      };
-
-      this.isMatched = true;
-      this.activePeer = peer;
-      this.currentProfile.status = 'matched';
-
-      this.onMatched({
-        roomName: `demo:${this.sessionId}_${peer.sessionId}`,
-        peer,
-        sharedTags: getSharedTags(profile.tags, peer.tags),
-        isDemoMode: true,
-      });
-
-      // Simulated natural greeting
-      const typingDelay = setTimeout(() => {
-        if (!this.isMatched) return;
-        this.onTyping(true);
-        const msgDelay = setTimeout(() => {
-          if (!this.isMatched) return;
-          this.onTyping(false);
-          const opener =
-            selected.openers[Math.floor(Math.random() * selected.openers.length)];
-          this.onMessage({
-            id: `msg_${Date.now()}_demo`,
-            senderId: peer.sessionId,
-            text: opener,
-            timestamp: Date.now(),
-          });
-        }, 1250);
-        this.demoTimers.push(msgDelay);
-      }, 950);
-      this.demoTimers.push(typingDelay);
-    }, delay);
-
-    this.demoTimers.push(t);
-  }
-
-  _scheduleDemoReply(userText) {
-    if (!this.activePeer?._persona || !this.isMatched) return;
-    const persona = this.activePeer._persona;
-    const peerId = this.activePeer.sessionId;
-
-    const t1 = setTimeout(() => {
-      if (!this.isMatched) return;
-      this.onTyping(true);
-      const t2 = setTimeout(() => {
-        if (!this.isMatched) return;
-        this.onTyping(false);
-        let reply = persona.replies[Math.floor(Math.random() * persona.replies.length)];
-        const lower = userText.toLowerCase();
-        if (lower.includes('music') || lower.includes('song') || lower.includes('frank')) {
-          reply = 'wait Nights by Frank Ocean beat switch genuinely heals something in me 🎧';
-        } else if (lower.includes('?') && lower.length > 15) {
-          reply = 'oooh good question tbh—lowkey depends on the 2am mood, what’s your answer?';
-        }
-        this.onMessage({
-          id: `msg_${Date.now()}_demo`,
-          senderId: peerId,
-          text: reply,
-          timestamp: Date.now(),
-        });
-      }, 1050 + Math.random() * 900);
-      this.demoTimers.push(t2);
-    }, 550);
-
-    this.demoTimers.push(t1);
-  }
-
-  _scheduleDemoDuelPick(duelPayload) {
-    if (!this.activePeer || !this.isMatched) return;
-    if (duelPayload.type === 'duel_pick' || duelPayload.type === 'duel_start') {
-      const peerId = this.activePeer.sessionId;
-      const duelId = duelPayload.duelId;
-      // Pick once for the demo peer after a natural delay
-      if (duelPayload.type === 'duel_start') {
-        const t = setTimeout(() => {
-          if (!this.isMatched) return;
-          const choice = Math.random() > 0.48 ? 'A' : 'B';
-          this.onDuelEvent({
-            type: 'duel_pick',
-            duelId,
-            choice,
-            senderId: peerId,
-          });
-        }, 1600);
-        this.demoTimers.push(t);
-      }
     }
   }
 }

@@ -7,7 +7,6 @@ import ChatRoom from './components/ChatRoom';
 import CountryUnlockModal from './components/CountryUnlockModal';
 import { detectUserCountry } from './lib/geo';
 import { MatchmakerClient, generateSessionId } from './lib/matchmaker';
-import { isSupabaseConfigured } from './lib/supabaseClient';
 import { playSoftPop } from './lib/sound';
 import { ADS_CONFIG, triggerVignetteAd } from './config/ads';
 
@@ -50,7 +49,7 @@ export default function App() {
   const [stats, setStats] = useState({
     onlineCount: 1,
     countryCount: 0,
-    isDemoMode: !isSupabaseConfigured,
+    isDemoMode: false,
   });
 
   // Active chat state

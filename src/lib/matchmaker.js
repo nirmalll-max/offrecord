@@ -74,7 +74,7 @@ export class MatchmakerClient {
     this.matchLoopTimer = null;
     this.isConnectingRoom = false;
     this.isMatched = false;
-    this.isDemoMode = !isSupabaseConfigured;
+    this.isDemoMode = false;
   }
 
   async connectLobby(baseProfile) {

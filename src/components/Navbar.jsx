@@ -28,7 +28,7 @@ export default function Navbar({
                 offrecord
               </span>
               <span className="hidden rounded-sm border border-[#2A2A2E] bg-[#161618] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-zinc-400 sm:inline-block">
-                {isDemoMode ? 'demo' : 'live'}
+                live
               </span>
             </div>
           </div>
